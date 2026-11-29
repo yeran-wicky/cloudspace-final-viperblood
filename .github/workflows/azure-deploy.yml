@@ -1,0 +1,60 @@
+name: Deploy ERP identity slice
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  AZURE_RESOURCE_GROUP: novacorp-erp-rg
+  AZURE_CONTAINER_APP: novacorp-erp
+  ACR_NAME: novaerpd2cf7179
+  ACR_LOGIN_SERVER: novaerpd2cf7179.azurecr.io
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign in to Azure with OIDC
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push images
+        env:
+          TAG: ${{ github.sha }}
+        run: |
+          az acr login --name "$ACR_NAME"
+          docker build -t "$ACR_LOGIN_SERVER/frontend:$TAG" frontend
+          docker build -t "$ACR_LOGIN_SERVER/identity:$TAG" services/identity-service
+          docker push "$ACR_LOGIN_SERVER/frontend:$TAG"
+          docker push "$ACR_LOGIN_SERVER/identity:$TAG"
+
+      - name: Update existing Container App containers
+        env:
+          TAG: ${{ github.sha }}
+        run: |
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --container-name frontend \
+            --image "$ACR_LOGIN_SERVER/frontend:$TAG"
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --container-name identity \
+            --image "$ACR_LOGIN_SERVER/identity:$TAG"
+
+      - name: Verify live HTTPS endpoint
+        run: |
+          url="https://$(az containerapp show --name "$AZURE_CONTAINER_APP" --resource-group "$AZURE_RESOURCE_GROUP" --query properties.configuration.ingress.fqdn -o tsv)"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 "$url/"
+          echo "Live URL: $url"

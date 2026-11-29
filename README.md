@@ -151,15 +151,17 @@ Nobody expects all 11 containers in `docker-compose.yml` deployed in 90 minutes.
 
 Before judging starts at **03:30 PM**, replace the example rows below with the actual components from your locked diagram, fill in your live URLs, and push the updated `README.md` to your `main` branch so judges can check your live environment against your locked architecture:
 
-**Live Azure App URL:** `<INSERT_YOUR_LIVE_AZURE_APP_URL>`
+**Live Azure App URL:** https://novacorp-erp.redbay-7fa21167.eastasia.azurecontainerapps.io
 
-**Azure Resource Group:** `<INSERT_YOUR_ASSIGNED_RESOURCE_GROUP>`
+**Azure Resource Group:** `novacorp-erp-rg` (East Asia)
 
 | Diagram Component | Status (`Built` / `Partly Built` / `Planned Only`) | Verification Notes |
 | :--- | :--- | :--- |
-| *Example: Container Registry & Compute* | Built | Image pushed via GitHub Actions; live endpoint responding |
-| *Example: Key Vault + Managed Identity* | Partly Built | Vault provisioned; DB/JWT secret fetched at runtime |
-| *Example: Multi-AZ Database & Event Streaming* | Planned Only | Documented in architecture & notes sheet |
+| Container Registry & Container Apps compute | Built | Frontend and identity images are pushed to the existing private ACR and deployed by `.github/workflows/azure-deploy.yml`; HTTPS endpoint responds |
+| Private PostgreSQL networking | Built | PostgreSQL Flexible Server uses the delegated private VNet subnet and public network access is disabled |
+| Managed identity and runtime secrets | Built | Container App retains the `erp-pull` user-assigned identity for ACR pulls; DB password and JWT remain Container App secret references |
+| Log Analytics | Built | Container Apps environment explicitly uses the `novacorp-erp-logs` Log Analytics workspace |
+| Remaining ERP services, event streaming, multi-AZ DR | Planned Only | Documented target architecture, not part of the live identity thin slice |
 
 **Important:** Judges will review your locked `architecture/` files and verify your live Azure Portal resources and GitHub repository during Q&A. Claiming a component is `Built` when it is not deployed or misconfigured will result in point deductions.
 
